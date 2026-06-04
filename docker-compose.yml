@@ -1,0 +1,48 @@
+services:
+  webapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:-https://jhojanyconsulting.com}
+    image: consulting-web:${GITHUB_SHA:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - web
+    labels:
+      traefik.enable: "true"
+
+      traefik.http.routers.consulting.rule: Host(`jhojanyconsulting.com`)
+      traefik.http.routers.consulting.entrypoints: websecure
+      traefik.http.routers.consulting.tls.certresolver: le
+      traefik.http.routers.consulting.service: consulting
+
+      traefik.http.routers.consulting-www.rule: Host(`www.jhojanyconsulting.com`)
+      traefik.http.routers.consulting-www.entrypoints: websecure
+      traefik.http.routers.consulting-www.tls.certresolver: le
+      traefik.http.routers.consulting-www.service: consulting
+
+      traefik.http.routers.consulting-http.rule: Host(`jhojanyconsulting.com`)
+      traefik.http.routers.consulting-http.entrypoints: web
+      traefik.http.routers.consulting-http.middlewares: consulting-redirect
+
+      traefik.http.routers.consulting-www-http.rule: Host(`www.jhojanyconsulting.com`)
+      traefik.http.routers.consulting-www-http.entrypoints: web
+      traefik.http.routers.consulting-www-http.middlewares: consulting-redirect
+
+      traefik.http.middlewares.consulting-redirect.redirectscheme.scheme: https
+      traefik.http.middlewares.consulting-redirect.redirectscheme.permanent: "true"
+
+      traefik.http.services.consulting.loadbalancer.server.port: "8080"
+
+networks:
+  web:
+    external: true
+    name: traefik_default

@@ -1,0 +1,40 @@
+name: Build & Deploy Nuxt
+
+on:
+  push:
+    branches: [master]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ci-deploy
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.VPS_IP }}
+          username: deploy
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            REPO_DIR=/srv/consulting-web
+            REPO_URL=git@github.com:lextomato/consulting.git
+
+            if [ ! -d "$REPO_DIR/.git" ]; then
+              echo "Primera vez: clonando repo..."
+              git clone "$REPO_URL" "$REPO_DIR"
+            fi
+
+            cd "$REPO_DIR"
+            git fetch --all
+            git reset --hard origin/master
+
+            cp --remove-destination /srv/secret-envs/consulting.env "$REPO_DIR/.env"
+
+            echo "Levantando contenedores..."
+            GITHUB_SHA=${{ github.sha }} docker compose up -d --build --pull always --force-recreate --remove-orphans
+            docker compose logs --tail=50 webapp
